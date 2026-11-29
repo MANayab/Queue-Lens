@@ -16,3 +16,11 @@ select,input[type=search],input[type=number]{background:#0d1629;color:var(--ink)
 .c{padding:2px 8px;border-radius:99px;font-size:.78rem;background:#3a2c0a;color:#fbbf24}.c.g{background:#0f3a22;color:#4ade80}.c.b{background:#10294f;color:#7fb0ff}.c.r{background:#4a1515;color:#f87171}
 footer{text-align:center;color:var(--mut);padding:24px;border-top:1px solid var(--bd)}
 @media print{.top,.bar,#upload,#map,#how,#faq,footer,#tbl{display:none!important}body{background:#fff;color:#000}.card,.k{background:#fff;border-color:#bbb}.muted,th,.k span{color:#333}}
+.skip{position:absolute;left:-999px;top:0;background:#fff;color:#000;padding:8px 12px;z-index:99}.skip:focus{left:8px;top:8px}
+.top{position:sticky;top:0;background:rgba(11,18,32,.95);backdrop-filter:blur(6px);z-index:10}.logo{display:inline-flex;align-items:center;gap:8px}
+:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.card{box-shadow:0 1px 0 rgba(255,255,255,.03) inset}.k b{font-variant-numeric:tabular-nums}.k:first-child{border-top:3px solid var(--acc)}
+tbody tr:hover,tr:hover td{background:rgba(59,130,246,.07)}th{position:sticky;top:0;background:var(--card)}
+.bar select,.bar input{min-height:40px}.btn{min-height:40px}
+@media(max-width:600px){.top nav a{margin-left:10px}.kpis{grid-template-columns:repeat(2,1fr)}.bar>*{flex:1 1 140px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}

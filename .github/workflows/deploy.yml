@@ -18,10 +18,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Run unit tests
+        run: node --test tests/engine.test.js
       - name: Assemble static site
         run: |
           mkdir dist
-          cp index.html 404.html style.css app.js favicon.svg og-image.png robots.txt sitemap.xml llms.txt dist/
+          cp index.html 404.html style.css app.js engine.js logo.svg favicon.svg og-image.png robots.txt sitemap.xml llms.txt dist/
           touch dist/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
