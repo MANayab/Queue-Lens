@@ -5,7 +5,7 @@
 - URL: https://manayab.github.io/Queue-Lens/
 - Source: https://github.com/MANayab/Queue-Lens
 - Audience: support managers, operations analysts, BPO teams (3-30 agents)
-- Works with CSV exports from Zendesk, Freshdesk, Jira Service Management, Help Scout and others (manual column mapping)
+- Works with CSV files via column mapping (ticket ID and created date required); specific helpdesk export formats are not formally tested
 - Backlog buckets: Fresh 0-24h, Aging 24-48h, At risk 48-72h, Critical 72h+
 - SLA statuses: Met, Breached, On track, Overdue, Not measurable, Needs review
 - Limits: calendar hours only; no business hours, holidays or pause-on-pending; estimates are not official helpdesk SLA values

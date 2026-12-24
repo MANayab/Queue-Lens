@@ -1,0 +1,14 @@
+{
+  "name": "queue-lens",
+  "private": true,
+  "description": "QueueLens static site. This file exists only for the test tooling; nothing in it ships to the site.",
+  "scripts": {
+    "test": "node --test tests/engine.test.js tests/dom.test.js"
+  },
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "devDependencies": {
+    "jsdom": "30.1.3"
+  }
+}

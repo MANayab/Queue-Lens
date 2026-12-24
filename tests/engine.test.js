@@ -1,0 +1,46 @@
+const fs=require('node:fs'),path=require('node:path');
+const test=require('node:test'),assert=require('node:assert/strict'),QL=require('../engine.js');
+const HR=36e5,NOW=Date.UTC(2026,0,10,12),SLA={urgent:[1,4],low:[24,72]};
+const M={id:0,created:1,resp:2,resolved:3,status:4,priority:5,assignee:6},H=['id','created','resp','res','status','priority','assignee'];
+const iso=h=>new Date(NOW-h*HR).toISOString(),ago=(h)=>iso(h);
+const run=rows=>QL.buildTickets([H,...rows],M,'iso').map(t=>QL.enrich(t,SLA,NOW));
+test('parse: quoted commas, newlines, escaped quotes',()=>{assert.deepEqual(QL.parse('a,b\n"x, y","he said ""hi"""\n"l1\nl2",z\n'),[['a','b'],['x, y','he said "hi"'],['l1\nl2','z']])});
+test('parse: semicolon/tab delimiters, BOM, CRLF',()=>{assert.deepEqual(QL.parse('\uFEFFa;b\r\n1;2\r\n'),[['a','b'],['1','2']]);assert.deepEqual(QL.parse('a\tb\n1\t2'),[['a','b'],['1','2']])});
+test('auto-mapping and missing columns',()=>{const m=QL.auto(['Ticket ID','Created At','Status']);assert.equal(m.id,0);assert.equal(m.created,1);assert.equal(m.status,2);assert.equal(m.assignee,-1);assert.equal(m.resp,-1)});
+test('dates: invalid rejected, empty null, tz-consistent',()=>{assert.ok(Number.isNaN(QL.pd('2026-13-45','iso')));assert.ok(Number.isNaN(QL.pd('abc','iso')));assert.equal(QL.pd('','iso'),null);
+assert.equal(QL.pd('2026-03-31','iso'),new Date(2026,2,31).getTime());assert.equal(QL.pd('2026-03-31 14:05','iso'),new Date(2026,2,31,14,5).getTime());
+assert.equal(QL.pd('2026-03-31T10:00:00Z','iso'),Date.UTC(2026,2,31,10));assert.equal(QL.pd('2026-03-31T10:00:00+05:30','iso'),Date.UTC(2026,2,31,4,30));
+assert.equal(QL.pd('31/03/2026 14:05','dmy'),new Date(2026,2,31,14,5).getTime());assert.ok(Number.isNaN(QL.pd('31/03/2026','mdy')));assert.notEqual(QL.pd('03/04/2026','dmy'),QL.pd('03/04/2026','mdy'));assert.ok(Number.isNaN(QL.pd('31/02/2026','dmy')))});
+test('validation: duplicate, missing ID, invalid timestamp',()=>{const t=run([['A',ago(1),'','','open','low','x'],['A',ago(2),'','','open','low','x'],['',ago(1),'','','open','low',''],['B','nope','','','open','low','x']]);
+assert.deepEqual(t.map(x=>x.st),['valid','excluded','excluded','review']);assert.match(t[1].reasons[0],/Duplicate/);assert.match(t[3].reasons[0],/Invalid created/);assert.equal(t[0].assignee,'x')});
+test('missing assignee is null (unassigned)',()=>{assert.equal(run([['A',ago(1),'','','open','low','']])[0].assignee,null)});
+test('SLA scenarios (urgent response 1h, resolution 4h)',()=>{const c=(e,s,p='urgent')=>run([['T',ago(e),s,'',s?'resolved':'open',p,'a']])[0];
+assert.equal(run([['T',ago(10),ago(9.5),'','open','urgent','a']])[0].rs,'Met');
+assert.equal(run([['T',ago(10),ago(8),'','open','urgent','a']])[0].rs,'Breached');
+assert.equal(c(0.5,'').rs,'On track');assert.equal(c(2,'').rs,'Overdue');
+assert.equal(run([['T',ago(10),'',ago(9),'resolved','urgent','a']])[0].rs,'Not measurable');
+assert.equal(run([['bad','xx','','','open','urgent','a']])[0].rs,'Needs review');
+assert.equal(run([['T',ago(1),'','','open','weird','a']])[0].rs,'Not measurable');
+assert.equal(run([['T',ago(20),ago(19),ago(17),'resolved','urgent','a']])[0].zs,'Met');
+assert.equal(run([['T',ago(20),ago(19),ago(10),'resolved','urgent','a']])[0].zs,'Breached');
+assert.equal(run([['T',ago(10),ago(11),'','open','urgent','a']])[0].rs,'Needs review')});
+test('backlog aging buckets and boundaries; resolved has no age',()=>{const b=h=>run([['T',ago(h),'','','open','low','a']])[0].bucket;
+assert.deepEqual([10,24,30,48,50,72,80].map(b),['Fresh','Aging','Aging','At risk','At risk','Critical','Critical']);assert.equal(run([['T',ago(80),'',ago(1),'closed','low','a']])[0].age,null)});
+test('CSV export sanitization',()=>{for(const v of['=1+1','+1','-1','@SUM(A1)'])assert.equal(QL.sx(v),"'"+v);assert.equal(QL.sx('ok'),'ok');assert.equal(QL.sx('a,b'),'"a,b"');assert.equal(QL.sx('say "x"'),'"say ""x"""');assert.equal(QL.sx(null),'')});
+const csvq=s=>/[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+test('sx: dangerous prefixes (incl. whitespace-led) are neutralized, then CSV-quoted if needed',()=>{
+for(const v of['=1+1','+SUM(A1:A5)','-1+2','@SUM(A1)',' =1+1','   +SUM(A1:A5)','\t=1+1','\r=1+1','\t','\r'])assert.equal(QL.sx(v),csvq("'"+v),JSON.stringify(v));
+assert.equal(QL.sx('=a,b'),'"\'=a,b"');assert.equal(QL.sx('normal text'),'normal text');assert.equal(QL.sx('a,b'),'"a,b"');assert.equal(QL.sx('say "x"'),'"say ""x"""');assert.equal(QL.sx(null),'')});
+test('ticketsToCSV round-trip: hostile retained tickets are neutralized in real export output',()=>{
+const tk=QL.buildTickets([H,['=1+1',ago(1),'','','open','low',' +SUM(A1:A5)'],['T-2',ago(2),'','','@SUM(A1)','-1+2','\t=cmd|x'],['T-3',ago(3),'','','open','high','=HYPERLINK("http://x","y")']],M,'iso').map(t=>QL.enrich(t,SLA,NOW));
+assert.deepEqual(tk.map(x=>x.st),['valid','valid','valid']);
+const csv=QL.ticketsToCSV(tk),p=QL.parse(csv);
+assert.equal(p.length,4);assert.equal(p[0][0],'ticket_id');assert.ok(p.every(r=>r.length==13));
+for(const r of p.slice(1))for(const c of r)assert.equal(/^\s*[=+\-@]/.test(c)||/^[\t\r]/.test(c),false,JSON.stringify(c));
+const cells=p.slice(1).flat();
+for(const x of["'=1+1","'+SUM(A1:A5)","'@sum(a1)","'-1+2","'=cmd|x","'=HYPERLINK(\"http://x\",\"y\")"])assert.ok(cells.includes(x),x);
+assert.ok(QL.ticketsToCSV([]).startsWith('ticket_id,status'));assert.equal(p[1][3],"'+SUM(A1:A5)")});
+test('ticketsToCSV: Unassigned fallback and CRLF row separators',()=>{const tk=run([['A',ago(1),'','','open','low','']]);const csv=QL.ticketsToCSV(tk);assert.equal(csv.split('\r\n').length,2);assert.ok(csv.includes(',Unassigned,'))});
+test('structure: app.js uses QL.ticketsToCSV and has no sanitizer of its own',()=>{
+const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+assert.match(app,/QL\.ticketsToCSV\(/);assert.doesNotMatch(app,/\bsx\b/);assert.doesNotMatch(app,/\[=\+\\?-@|\[=\\\+/);assert.doesNotMatch(app,/map\(sx\)/)});
