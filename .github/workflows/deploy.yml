@@ -1,35 +1,60 @@
-name: Deploy QueueLens to GitHub Pages
+name: Test and deploy QueueLens
+
 on:
   push:
     branches: [main]
-  workflow_dispatch:
+  pull_request:
+
+# Default for every job; the deploy job adds only what Pages needs.
 permissions:
   contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
+
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: test-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - name: Show Node version
+        run: node --version
       - name: Install test dependencies
         run: npm ci --ignore-scripts
       - name: Run tests
         run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
       - name: Assemble static site
         run: |
           mkdir dist
           cp index.html 404.html style.css app.js engine.js logo.svg favicon.svg og-image.png robots.txt sitemap.xml llms.txt dist/
           touch dist/.nojekyll
+      - name: Verify no tooling or test files in dist
+        run: |
+          ls -la dist
+          for f in node_modules package.json package-lock.json tests docs .github .gitignore; do
+            if [ -e "dist/$f" ]; then echo "Unexpected file in dist: $f"; exit 1; fi
+          done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
