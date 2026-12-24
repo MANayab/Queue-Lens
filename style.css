@@ -24,3 +24,10 @@ tbody tr:hover,tr:hover td{background:rgba(59,130,246,.07)}th{position:sticky;to
 .bar select,.bar input{min-height:40px}.btn{min-height:40px}
 @media(max-width:600px){.top nav a{margin-left:10px}.kpis{grid-template-columns:repeat(2,1fr)}.bar>*{flex:1 1 140px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+:root{--btn:#2563eb;--ctl:#5a6c92;--ph:#9fb0d0}
+.btn{background:var(--btn)}
+select,input[type=search],input[type=number]{border-color:var(--ctl)}
+input::placeholder{color:var(--ph);opacity:1}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
+th[scope=row]{position:static;font-weight:400;color:var(--ink);background:none;text-align:left}
+.empty{color:var(--mut);padding:8px 0;margin:0}
